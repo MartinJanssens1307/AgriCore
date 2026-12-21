@@ -64,7 +64,7 @@ AgriCore/
 
 The verified development workflow uses VS Code Dev Containers and Docker Desktop. Install the Dev Containers extension, open the repository in VS Code, and choose **Reopen in Container**. The first time, run `python manage.py migrate` in a container terminal; Django starts automatically when the container attaches.
 
-See the [development setup guide](docs/development.md) for prerequisites, Tailwind watch, tests, troubleshooting, and production-status notes.
+See the [development setup guide](docs/development.md) for prerequisites, Tailwind watch, tests, troubleshooting, and [production hosting guidance](docs/development.md#production-status).
 
 ## Documentation
 

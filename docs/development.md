@@ -81,4 +81,27 @@ Then visit [http://localhost:8000/admin/](http://localhost:8000/admin/).
 
 ## Production status
 
-The application currently runs on Render's free tier, but production deployment is not yet a mature, documented operating procedure. The project may move to a VPS from a provider such as OVH or Hetzner. These development instructions are not production deployment guidance; document a VPS deployment separately once its environment and operational requirements are decided.
+### Recommended hosting for the proof of concept
+
+Keep the existing Render deployment and upgrade both the web service and PostgreSQL to paid plans. This avoids moving the application for 1–10 users: a paid web service does not spin down when idle, and paid PostgreSQL does not have the free database's 30-day expiration. This is a single-instance setup, not high availability, and its capacity should be monitored rather than assumed.
+
+Render's [published example](https://render.com/hosting/postgresql), checked 21 December 2026, is **$14.50/month**: $7 for a Starter web service, $6 for database compute, and $1.50 for 5 GB of database storage, on a free Hobby workspace. This excludes taxes, overages and any other paid resources; check the current prices and limits before upgrading. A VPS may cost less but requires managing the operating system, database, security, and backups. Usage-based services such as [Railway](https://docs.railway.com/pricing) may also cost less, but their final bill depends on usage and backup choices.
+
+### Upgrade the existing deployment
+
+These steps require access to the Render dashboard and billing; a repository change alone cannot upgrade the live services.
+
+1. Schedule a maintenance window and stop normal user writes to the app and any other database clients. Before changing plans, export the existing database with `pg_dump` using Render's external connection details, and securely store the dump outside Render and Git. Test restoring it to a **separate, disposable** PostgreSQL database; never test a restore against the live database. See Render's [backup and recovery guide](https://render.com/docs/postgresql-backups). Free databases do not have Render-managed backups. If the free database has already expired, it is inaccessible until upgraded; check the grace-period rules below first.
+2. In Render, upgrade the existing PostgreSQL database to a paid compute plan and the existing web service to Starter or another paid plan. Confirm the price, provisioned storage, and any downtime in the dashboard before accepting. Upgrading the existing database avoids copying data or changing its URL. If the free database has already expired, consult [Render's expiration and grace-period rules](https://render.com/docs/free) immediately.
+3. Check the web service configuration:
+   - Runtime: Python. Build command: `bash build.sh`; start command: `gunicorn farmerp.wsgi:application --bind 0.0.0.0:$PORT`. The build script installs dependencies, builds CSS, collects static files, and applies database migrations; back up the database before deployments that change the schema.
+   - Set `DEBUG=False`, retain the existing secret `SECRET_KEY`, and set `ALLOWED_HOSTS` to the actual Render and custom domain hostnames, separated by commas. Keep secrets in Render's environment settings, not in Git.
+   - Set `DATABASE_URL` to the paid database's internal connection URL. Keep the web service and database in the same Render region. Do not remove this variable: the application otherwise falls back to local SQLite.
+   - Confirm the custom domain's DNS and HTTPS certificate in Render. The existing `agricore.be` and `www.agricore.be` hosts are also allowed by the application settings.
+4. Deploy, then verify the HTTPS site, login, CSS, and representative existing records using a test account. Confirm that the database is paid and the site remains responsive after an idle period. Resume normal user access only after the data checks pass; retain the backup for rollback.
+
+### Operations and launch checks
+
+- Paid Render PostgreSQL offers [point-in-time recovery](https://render.com/docs/postgresql-backups); verify its retention and periodically test a restore to a separate database. Also retain independently stored, protected database exports according to the project's recovery needs.
+- Monitor uptime, database storage and memory, application errors, and billing. The smallest plans are a starting point, not a guarantee of performance.
+- Before handling real user data, review Django's [deployment checklist](https://docs.djangoproject.com/en/stable/howto/deployment/checklist/), run `python manage.py check --deploy` with production settings, and address its warnings, including HTTPS and secure cookies. Review access controls and data protection separately; paid hosting alone does not make the application production-ready.
